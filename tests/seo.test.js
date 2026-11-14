@@ -40,7 +40,7 @@ test('sitemap divulga somente páginas canônicas e robots permite ler noindex e
   const xml=read('sitemap.xml'),robots=read('robots.txt');
   assert.match(xml,/xmlns="http:\/\/www.sitemaps.org\/schemas\/sitemap\/0.9"/);
   const urls=Array.from(xml.matchAll(/<loc>(.*?)<\/loc>/g),match=>match[1]);
-  assert.deepEqual(urls,['https://arolix.com.br/','https://arolix.com.br/blog/','https://arolix.com.br/controle-cartao-credito.html','https://arolix.com.br/como-controlar-compras-parceladas.html','https://arolix.com.br/como-organizar-contas-do-mes.html','https://arolix.com.br/como-controlar-gastos-por-categoria.html','https://arolix.com.br/planilha-de-controle-financeiro-pessoal.html']);
+  assert.deepEqual(urls,['https://arolix.com.br/','https://arolix.com.br/blog/','https://arolix.com.br/controle-cartao-credito.html','https://arolix.com.br/como-controlar-compras-parceladas.html','https://arolix.com.br/como-organizar-contas-do-mes.html','https://arolix.com.br/como-controlar-gastos-por-categoria.html','https://arolix.com.br/planilha-de-controle-financeiro-pessoal.html','https://arolix.com.br/orcamento-familiar.html','https://arolix.com.br/regra-50-30-20.html']);
   for(const url of urls){
     const pathname=new URL(url).pathname;
     const file=pathname.slice(1)+(pathname.endsWith('/')?'index.html':'');
@@ -93,6 +93,22 @@ test('guias de cartão oferecem exemplos distintos e encaminham para a planilha'
   const article=JSON.parse(parcelas.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'][0];
   assert.ok(parcelas.includes('property="article:modified_time" content="'+article.dateModified+'"'));
   assert.ok(parcelas.includes('Atualizado em <time datetime="'+article.dateModified+'"'));
+});
+test('guia de orçamento familiar tem navegação, dados estruturados e exemplo coerente',()=>{
+  const file='orcamento-familiar.html', html=read(file);
+  assert.match(html, /<title>Orçamento familiar:/);
+  assert.equal((html.match(/<h1>/g)||[]).length,1);
+  assert.ok(read('blog/index.html').includes('href="/'+file+'"'));
+  assert.match(html, /href="planilha-de-controle-financeiro-pessoal\.html"/);
+  const data=JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(data['@graph'][0].mainEntityOfPage,'https://arolix.com.br/'+file);
+  for(const [,id] of html.matchAll(/href="#([^"]+)"/g)) assert.ok(html.includes('id="'+id+'"'),id);
+  const values=Array.from(html.matchAll(/<td class="numeric">R\$ ([\d.]+),00<\/td>/g), match=>Number(match[1].replaceAll('.','')));
+  assert.equal(values.length,8);
+  const [income,...budget]=values;
+  const remainder=budget.pop(), total=budget.pop();
+  assert.equal(budget.reduce((sum,value)=>sum+value,0),total);
+  assert.equal(income-total,remainder);
 });
 test('telas internas e autenticação não disputam a busca com a página pública',()=>{
   for(const file of ['app.html','cartao.html','login.html','offline.html','pagamento-retorno.html','perfil.html','reset.html','upgrade.html','investimentos/index.html','capitalizacao/index.html']){

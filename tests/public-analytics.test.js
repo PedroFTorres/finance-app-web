@@ -5,7 +5,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 test('medição está presente somente nas páginas públicas autorizadas', () => {
-  const allowed = ['index.html', 'vendas.html', 'controle-cartao-credito.html', 'como-controlar-compras-parceladas.html', 'como-organizar-contas-do-mes.html', 'como-controlar-gastos-por-categoria.html', 'planilha-de-controle-financeiro-pessoal.html'];
+  const allowed = ['index.html', 'vendas.html', 'controle-cartao-credito.html', 'como-controlar-compras-parceladas.html', 'como-organizar-contas-do-mes.html', 'como-controlar-gastos-por-categoria.html', 'planilha-de-controle-financeiro-pessoal.html', 'orcamento-familiar.html', 'regra-50-30-20.html'];
   const files = fs.readdirSync(root).filter(file => file.endsWith('.html'));
   files.push('investimentos/index.html', 'capitalizacao/index.html');
   for (const file of files) {
@@ -20,6 +20,7 @@ test('aviso acessível sem JavaScript e medições não se apresentam como conve
     assert.match(read(file), /href="privacidade-estatisticas.html"/);
   }
   const source = read('public-analytics.js');
+  assert.ok(source.includes("'/orcamento-familiar.html': ['/orcamento-familiar.html',"));
   assert.match(source, /G-YCEFKJH08Z/);
   assert.match(source, /send_page_view: false/);
   assert.match(source, /allow_google_signals: false/);

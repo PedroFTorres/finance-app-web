@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="same-origin">
+  <meta name="theme-color" content="#7552cf">
+  <title>Regra 50/30/20: calculadora grátis e exemplos | Arolix</title>
+  <meta name="description" content="Calcule a regra 50/30/20 com sua renda líquida. Veja quanto separar para gastos essenciais, opcionais e objetivos, e como adaptar o orçamento.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="https://arolix.com.br/regra-50-30-20.html">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Arolix">
+  <meta property="og:url" content="https://arolix.com.br/regra-50-30-20.html">
+  <meta property="og:title" content="Regra 50/30/20: calculadora grátis e exemplos | Arolix">
+  <meta property="og:description" content="Use sua renda líquida para calcular a divisão do mês e veja como adaptar o método quando os gastos essenciais passam de 50%.">
+  <meta property="og:image" content="https://arolix.com.br/assets/social/arolix-share-20261029.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Arolix — organize contas, cartões e balanço financeiro.">
+  <meta property="article:published_time" content="2026-11-14">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="vendas.css?v=20261029-1">
+  <link rel="stylesheet" href="conteudo.css?v=20261111-1">
+  <link rel="stylesheet" href="public-analytics.css?v=20261031-1">
+  <link rel="stylesheet" href="regra-50-30-20.css">
+  <script defer src="public-analytics.js?v=20261114-2"></script>
+  <script defer src="regra-50-30-20.js"></script>
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@graph":[
+    {"@type":"Article","mainEntityOfPage":"https://arolix.com.br/regra-50-30-20.html","headline":"Regra 50/30/20: calculadora grátis e exemplos","inLanguage":"pt-BR","datePublished":"2026-11-14","author":{"@type":"Organization","name":"Arolix","url":"https://arolix.com.br/"},"publisher":{"@type":"Organization","name":"Arolix"},"image":"https://arolix.com.br/assets/social/arolix-share-20261029.png"},
+    {"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Arolix","item":"https://arolix.com.br/"},{"@type":"ListItem","position":2,"name":"Blog","item":"https://arolix.com.br/blog/"},{"@type":"ListItem","position":3,"name":"Regra 50/30/20","item":"https://arolix.com.br/regra-50-30-20.html"}]}
+  ]}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
+  <header class="site-header">
+    <a href="/" aria-label="Arolix — início"><img src="logo-arolix.png" width="146" height="40" alt="Arolix"></a>
+    <nav aria-label="Navegação principal"><a href="/blog/">Blog</a><a href="#calculadora">Calculadora</a><a href="#adaptar">Como adaptar</a></nav>
+    <div class="header-actions"><a class="login-link" href="login.html">Entrar</a><a class="button primary header-trial" href="login.html">Começar teste <span aria-hidden="true">→</span></a></div>
+  </header>
+  <main id="conteudo">
+    <nav class="section-wrap content-breadcrumb" aria-label="Localização"><a href="/">Arolix</a><span aria-hidden="true">/</span><a href="/blog/">Blog</a><span aria-hidden="true">/</span><span aria-current="page">Regra 50/30/20</span></nav>
+    <div class="section-wrap">
+      <header class="guide-header">
+        <p class="eyebrow">GUIA PRÁTICO / ORÇAMENTO</p>
+        <h1>Regra 50/30/20: <em>calcule sua divisão do mês</em></h1>
+        <p class="topic-lead">Separe a renda líquida em 50% para essenciais, 30% para opcionais e 20% para objetivos. Faça a conta com o valor que você recebe e veja como adaptar as proporções às suas despesas reais.</p>
+        <p class="guide-meta">Conteúdo da Arolix · <time datetime="2026-11-14">14 de novembro de 2026</time> · Exemplos ilustrativos.</p>
+      </header>
+      <div class="guide-layout">
+        <aside class="guide-toc" aria-label="Navegação do guia"><p>Neste guia</p><nav><a href="#calculadora">Calculadora 50/30/20</a><a href="#metodo">Como funciona</a><a href="#exemplo">Exemplo com R$ 3.000</a><a href="#adaptar">Como adaptar</a><a href="#acompanhar">Como acompanhar</a></nav></aside>
+        <article class="guide-body" aria-label="Guia da regra 50/30/20">
+          <section id="calculadora">
+            <h2>Calculadora 50/30/20</h2>
+            <p>Use a renda mensal depois dos descontos, não o salário bruto. O cálculo é feito no navegador, sem cadastro e sem enviar a renda informada.</p>
+            <form class="budget-calculator" id="budget-calculator" aria-describedby="budget-hint" hidden>
+              <label for="budget-income">Renda líquida mensal (R$)</label>
+              <div class="budget-controls">
+                <input id="budget-income" type="text" inputmode="decimal" autocomplete="off" maxlength="20" placeholder="Ex.: 3.000,00" aria-describedby="budget-hint budget-error" required>
+                <button class="button primary" type="submit">Calcular</button>
+              </div>
+              <p id="budget-hint">Digite o total que realmente entra no mês.</p>
+              <p id="budget-error" role="alert" hidden></p>
+              <div role="status" aria-atomic="true">
+                <dl id="budget-result" class="budget-result" hidden>
+                  <div><dt>50% · Essenciais</dt><dd id="budget-needs"></dd></div>
+                  <div><dt>30% · Opcionais</dt><dd id="budget-wants"></dd></div>
+                  <div><dt>20% · Objetivos</dt><dd id="budget-goals"></dd></div>
+                </dl>
+              </div>
+            </form>
+            <noscript><p>Para usar a calculadora, ative o JavaScript. Você também pode seguir o exemplo de cálculo abaixo.</p></noscript>
+          </section>
+          <section id="metodo">
+            <h2>Como funciona o método 50/30/20?</h2>
+            <ul>
+              <li><strong>50% — Essenciais:</strong> aluguel, mercado básico, transporte necessário, remédios e contas da casa.</li>
+              <li><strong>30% — Opcionais:</strong> lazer, assinaturas não essenciais e compras que podem esperar.</li>
+              <li><strong>20% — Objetivos:</strong> dinheiro separado para uma reserva, uma meta ou pagamentos extras para reduzir dívidas. Se uma parcela obrigatória já entrou nas despesas, não conte o mesmo valor de novo aqui.</li>
+            </ul>
+            <p>Classifique cada gasto pelo que ele paga, não pelo meio de pagamento. Supermercado continua sendo alimentação quando é pago no cartão. Se você já registrou as compras, não some a fatura inteira como outra despesa.</p>
+          </section>
+          <section id="exemplo">
+            <h2>Exemplo da regra 50/30/20 com renda de R$ 3.000</h2>
+            <p>Multiplique a renda líquida por 0,50, 0,30 e 0,20. Com R$ 3.000 no mês, a referência é <strong>R$ 1.500 para essenciais, R$ 900 para opcionais e R$ 600 para objetivos</strong>.</p>
+            <p>Para saber o percentual que você <em>já gasta</em>, divida o total daquele grupo pela renda líquida e multiplique por 100. Se seus essenciais somam R$ 1.950, eles consomem 65% dos R$ 3.000.</p>
+          </section>
+          <section id="adaptar">
+            <h2>E se os gastos essenciais passarem de 50%?</h2>
+            <div class="topic-callout"><p>Com R$ 1.950 em essenciais, restam R$ 1.050. Separar R$ 750 para opcionais e R$ 300 para objetivos daria uma divisão <strong>65/25/10</strong>. A conta continua fechando em R$ 3.000. É um exemplo de ajuste, não uma meta obrigatória.</p></div>
+            <p>Se os essenciais já consomem toda a renda, mudar os percentuais não cria sobra. Comece pelo que precisa ser pago e pelo que é possível ajustar. Se sua renda varia, monte o plano com as entradas com que pode contar e olhe as datas de vencimento. O <a href="orcamento-familiar.html">guia de orçamento familiar</a> mostra por que o dinheiro pode faltar antes do salário cair, mesmo quando o total do mês fecha no azul.</p>
+          </section>
+          <section id="acompanhar">
+            <h2>Como acompanhar a divisão durante o mês</h2>
+            <ol>
+              <li>Confira o extrato e a fatura e registre cada despesa uma vez.</li>
+              <li>Compare o total de cada grupo com o valor planejado.</li>
+              <li>Se um grupo passar do previsto, ajuste o que ainda não foi gasto e confira quais contas vencem antes da próxima entrada.</li>
+            </ol>
+            <p>Comece pela <a href="planilha-de-controle-financeiro-pessoal.html">planilha gratuita de controle financeiro do Arolix</a>, sem cadastro. Use-a para registrar e agrupar os gastos, depois compare os totais com os valores que você calculou aqui. A planilha não aplica a regra automaticamente. Se preferir acompanhar faturas e lançamentos em um só lugar, <a href="/">conheça o Arolix</a>.</p>
+          </section>
+          <div class="guide-source"><p><strong>Referência:</strong> <a href="https://www.gov.br/investidor/pt-br/educacional/programa-bem-estar-financeiro/programa-bem-estar-financeiro-arquivos/apostila-02.pdf">Portal do Investidor — Módulo 2: Crédito e Endividamento</a>.</p></div>
+        </article>
+      </div>
+    </div>
+  </main>
+  <footer class="section-wrap site-footer">
+    <a href="/" aria-label="Arolix — início"><img src="logo-arolix.png" width="112" height="31" alt="Arolix"></a>
+    <p>Clareza para decidir.</p><a href="/blog/">Outros guias</a><a href="privacidade-estatisticas.html">Privacidade das estatísticas</a>
+  </footer>
+</body>
+</html>

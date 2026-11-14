@@ -1,0 +1,13 @@
+.budget-calculator{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,4vw,28px)}
+.budget-calculator label{display:block;font-size:15px;font-weight:650;margin-bottom:8px}
+.budget-controls{display:flex;gap:12px;align-items:stretch}
+.budget-controls input{border:1px solid #a89bb9;border-radius:8px;padding:12px;font:inherit;font-size:16px;min-width:0;flex:1;background:#fff;color:var(--ink)}
+.budget-controls .button{cursor:pointer}
+.budget-calculator #budget-hint,.budget-calculator #budget-error{margin:8px 0 0;font-size:14px}
+.budget-calculator #budget-error{color:#a6172b}
+.budget-result{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 0}
+.budget-result[hidden]{display:none}
+.budget-result div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+.budget-result dt{font-size:13px;color:var(--muted)}
+.budget-result dd{margin:4px 0 0;font-size:clamp(16px,2vw,21px);font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:540px){.budget-controls{flex-direction:column}.budget-result{grid-template-columns:1fr}}
