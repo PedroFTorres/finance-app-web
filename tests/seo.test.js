@@ -85,6 +85,15 @@ test('blog reúne os guias nas URLs existentes e está ligado ao menu, à home e
     assert.ok(read(article).includes('href="/blog/">Blog</a>'),article);
   }
 });
+test('guias de cartão oferecem exemplos distintos e encaminham para a planilha',()=>{
+  const cartao=read('controle-cartao-credito.html');
+  const parcelas=read('como-controlar-compras-parceladas.html');
+  assert.match(cartao, /id="controle-na-pratica"[\s\S]*?R\$ 800[\s\S]*?href="planilha-de-controle-financeiro-pessoal\.html"/);
+  assert.match(parcelas, /Como saber se uma nova parcela cabe no orçamento\?[\s\S]*?R\$ 620[\s\S]*?href="planilha-de-controle-financeiro-pessoal\.html"/);
+  const article=JSON.parse(parcelas.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'][0];
+  assert.ok(parcelas.includes('property="article:modified_time" content="'+article.dateModified+'"'));
+  assert.ok(parcelas.includes('Atualizado em <time datetime="'+article.dateModified+'"'));
+});
 test('telas internas e autenticação não disputam a busca com a página pública',()=>{
   for(const file of ['app.html','cartao.html','login.html','offline.html','pagamento-retorno.html','perfil.html','reset.html','upgrade.html','investimentos/index.html','capitalizacao/index.html']){
     const html=read(file);
