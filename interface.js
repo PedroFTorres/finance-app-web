@@ -33,6 +33,10 @@
   function decorate(node, name) {
     node.classList.add('shell-nav-item');
     node.dataset.shellPage = name;
+    if (['investimentos', 'capitalizacao'].includes(name)) {
+      node.setAttribute('data-requires-investment', '');
+      node.hidden = true;
+    }
     node.replaceChildren(icon(name), text('span', names[name], 'shell-nav-label'));
     return node;
   }
@@ -69,6 +73,7 @@
   footer.append(text('strong', 'Clareza para decidir.'), text('span', 'Seu dinheiro, em perspectiva.'));
   sidebar.appendChild(footer);
   document.body.prepend(sidebar);
+  window.ArolixAccess?.syncVipNavigation?.();
   const backdrop = document.createElement('button'); backdrop.type = 'button'; backdrop.className = 'shell-menu-backdrop'; backdrop.setAttribute('aria-label', 'Fechar menu Mais');
   document.body.appendChild(backdrop);
   function closeMenu() { document.body.classList.remove('shell-menu-open'); more.setAttribute('aria-expanded', 'false'); }

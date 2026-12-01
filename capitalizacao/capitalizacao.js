@@ -27,6 +27,7 @@
     return data || [];
   }
   async function refresh() {
+    if (!window.ArolixAccess.hasInvestmentAccess(state.profile)) throw new Error('Capitalização está em teste privado, disponível apenas para usuários VIP ativos.');
     if (state.loading) return;
     state.loading = true;
     try {
@@ -58,7 +59,7 @@
     buttons.forEach(el => { el.disabled = true; });
     $(statusId).textContent = 'Salvando…';
     try {
-      if (!window.ArolixAccess.hasFinancialAccess(state.profile)) throw new Error('Assinatura sem acesso financeiro.');
+      if (!window.ArolixAccess.hasInvestmentAccess(state.profile)) throw new Error('Capitalização está em teste privado, disponível apenas para usuários VIP ativos.');
       await task();
       $(statusId).textContent = 'Salvo. Nenhum lançamento financeiro foi criado ou alterado.';
       await refresh();
@@ -254,7 +255,7 @@
       if (!data.user) { location.href = '../login.html'; return; } state.user = data.user;
       const result = await supabase.from('user_profiles').select('*').eq('id',state.user.id).maybeSingle();
       if (result.error) throw result.error; state.profile = result.data;
-      if (!window.ArolixAccess.hasFinancialAccess(state.profile)) throw new Error('Seu plano não possui acesso financeiro ativo.');
+      if (!window.ArolixAccess.hasInvestmentAccess(state.profile)) throw new Error('Capitalização está em teste privado, disponível apenas para usuários VIP ativos.');
       await refresh(); $('novo-titulo').disabled = false;
     } catch (error) { $('cap-status').textContent = `Não foi possível carregar. ${errorText(error)}`; }
   }

@@ -8,6 +8,7 @@
 }
 .arolix-app *, .arolix-app *::before, .arolix-app *::after { box-sizing:border-box; }
 .arolix-app button,.arolix-app input,.arolix-app select,.arolix-app textarea { font-family:inherit; }
+.arolix-app [data-requires-investment][hidden] { display:none!important; }
 .arolix-app button,.arolix-app a,.arolix-app input,.arolix-app select { touch-action:manipulation; }
 .arolix-app button:focus-visible,.arolix-app a:focus-visible,.arolix-app input:focus-visible,.arolix-app select:focus-visible { outline:3px solid #bba7ee; outline-offset:3px; }
 .arolix-app h1,.arolix-app h2,.arolix-app h3 { color:var(--text); font-weight:600; letter-spacing:-.4px; }

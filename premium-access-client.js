@@ -149,6 +149,7 @@
     document
       .querySelectorAll('[data-requires-investment], a[href="investimentos.html"], button[data-target="investimentos"]')
       .forEach((el) => {
+        el.hidden = !allowed;
         el.classList.toggle("is-locked", !allowed);
         if (!allowed) {
           el.setAttribute("title", investmentBlockedMessage());
@@ -157,6 +158,14 @@
         }
       });
   }
+
+  // Starts denied. Shells created before or after the profile loads use the same decision.
+  let vipNavigationProfile = null;
+  function syncVipNavigation(profile = vipNavigationProfile) {
+    vipNavigationProfile = profile;
+    markInvestmentUnavailable(profile);
+  }
+  window.ArolixAccess.syncVipNavigation = syncVipNavigation;
 
   async function loadAndApplyAccess() {
     try {
@@ -178,7 +187,7 @@
       }
 
       applyFinancialAccessUI(hasFinancialAccess(profile || {}));
-      markInvestmentUnavailable(profile || {});
+      syncVipNavigation(profile || {});
 
       console.log(
         "Acesso financeiro:",
@@ -187,6 +196,7 @@
         hasInvestmentAccess(profile || {})
       );
     } catch (err) {
+      syncVipNavigation(null);
       console.warn("Falha ao aplicar controle de acesso:", err);
     }
   }
