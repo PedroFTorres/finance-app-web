@@ -634,7 +634,7 @@ function createBankLogo(bank) {
     text.appendChild(nome);
 
     const detalhe = document.createElement("small");
-    detalhe.textContent = isContaInvestimento(conta) ? "Investimento" : banco.name;
+    detalhe.textContent = contaLabel(conta).split(' · ').slice(1).join(' · ') || banco.name;
     text.appendChild(detalhe);
 
     frag.appendChild(text);
@@ -661,6 +661,8 @@ function createBankLogo(bank) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "conta-logo-select-button";
+    const label = select.getAttribute('aria-label');
+    if (label) button.setAttribute('aria-label', `${label}: ${contaLabel(selectedConta)}`);
     button.appendChild(createContaOptionContent(selectedConta));
 
     const arrow = document.createElement("span");
@@ -711,6 +713,13 @@ function createBankLogo(bank) {
         renderMesExtrato();
         App.renderExtrato();
       }
+    });
+  }
+  function renderLancamentoContaPicker() {
+    renderContaLogoSelect({
+      selectId: IDS.modalConta,
+      containerId: 'modal-conta-list',
+      contas: STATE.contas || []
     });
   }
   function renderTransferContaPicker(selectId, listId) {
@@ -2434,6 +2443,7 @@ if (btnCartao) {
     if (Array.from(select.options).some(option => option.value === value)) select.value = value;
   }
   renderExtratoContaPicker();
+  renderLancamentoContaPicker();
 },
     renderCategorias() {
       const container = $(IDS.listaCategorias);
@@ -2978,6 +2988,7 @@ openModalEditSemEscopo(item, tipo) {
   UI.populateSelects();
 
   if (item.conta_id) $(IDS.modalConta).value = item.conta_id;
+  renderLancamentoContaPicker();
   $(IDS.modalCategoria).value = item.categoria_id || '';
 
   // ========================= // BOTÃO SALVAR (EDIÇÃO)// =========================
