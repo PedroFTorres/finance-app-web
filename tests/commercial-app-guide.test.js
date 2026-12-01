@@ -10,6 +10,7 @@ const html = read(file);
 test('guia comercial tem intenção de escolha e identidade SEO própria', () => {
   assert.equal((html.match(/<h1>/g)||[]).length,1);
   assert.match(html,/<h1>Aplicativo de controle financeiro: <em>como escolher/);
+  assert.match(html,/<a href="\/">aplicativo de controle financeiro Arolix<\/a>/);
   assert.match(html,new RegExp(`<link rel="canonical" href="https://arolix.com.br/${file.replaceAll('.','\\.')}">`));
   const schemas = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
   assert.equal(schemas[0]['@graph'][0]['@type'],'Article');

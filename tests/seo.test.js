@@ -9,6 +9,8 @@ test('página principal explica a solução, preserva canonical e não exige Jav
   assert.equal(html,read('vendas.html'));
   assert.match(html,/<title>Arolix \| Aplicativo de controle financeiro pessoal<\/title>/);
   assert.equal((html.match(/<h1>/g)||[]).length,1);
+  assert.match(html,/<h1>Aplicativo de controle financeiro\./);
+  assert.match(html,/href="aplicativo-controle-financeiro-como-escolher.html"/);
   assert.match(html,/APLICATIVO DE CONTROLE FINANCEIRO PESSOAL/);
   for(const text of ['receitas e despesas','contas a pagar e a receber','cartão de crédito','por categoria'])assert.ok(html.toLowerCase().includes(text));
   assert.match(html,/<link rel="canonical" href="https:\/\/arolix.com.br\/">/);
