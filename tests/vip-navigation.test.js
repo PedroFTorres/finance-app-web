@@ -5,6 +5,16 @@ const path = require('node:path');
 const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
+test('oferta de planos mostra somente teste grátis e Pro sem anunciar o beta VIP', () => {
+  const html = read('upgrade.html');
+  assert.equal((html.match(/<section class="plan /g)||[]).length,2);
+  assert.doesNotMatch(html,/Plano VIP|CONVITE|Liberação por convite|class="plan vip"/i);
+  assert.match(html,/id="btn-assinar-pro"/);
+  assert.match(html,/JSON.stringify\(\{ plan: "pro" \}\)/);
+  assert.match(html,/R\$ 19,90 \/ 30 dias/);
+  assert.match(read('styles.css'),/\.plans\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+});
+
 function setup() {
   const nodes = Array.from({length:4}, () => ({
     hidden:true, attrs:{}, classList:{toggle(){}},
