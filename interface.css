@@ -139,6 +139,15 @@
 .arolix-app .modal-content,.arolix-app .modal-card,.arolix-app .modal-dialog { border:1px solid #e7e0f0;border-radius:14px;box-shadow:0 24px 80px #28203320; }
 .arolix-app .modal-content h3,.arolix-app .modal-card h3 { color:#30394b;font-size:20px; }
 .arolix-app .modal-backdrop { backdrop-filter:blur(2px); }
+.arolix-app #modal-add-lanc .lanc-form-grid>div { display:flex;flex-direction:column;gap:4px;min-width:0; }
+.arolix-app #modal-add-lanc .lanc-form-grid label { display:block;margin:0; }
+.arolix-app #modal-add-lanc .lanc-form-grid input,
+.arolix-app #modal-add-lanc .lanc-form-grid select { width:100%;height:44px;margin:0; }
+.arolix-app #modal-add-lanc #modal-conta-list { margin:0; }
+.arolix-app #modal-add-lanc #modal-conta-list .conta-logo-select-button { height:44px;min-height:44px;padding:5px 10px;border-color:#dfe3ed;border-radius:8px; }
+.arolix-app #modal-add-lanc #modal-conta-list .conta-logo-select-button:hover { border-color:var(--roxo); }
+.arolix-app #modal-add-lanc #modal-conta-list .conta-logo-select-text { line-height:1.2; }
+.arolix-app #modal-add-lanc #modal-conta-list .conta-logo-select-text strong { font-size:14px; }
 .arolix-app .receipt-edit-box { display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:18px;padding:16px;border:1px solid var(--border);border-radius:10px;background:#faf9fd; }
 .arolix-app .receipt-edit-box p,.arolix-app #comprovantes-help { color:#687287;font-size:12px;line-height:1.6; }
 .arolix-app .receipt-edit-box p { margin:5px 0 0; }
