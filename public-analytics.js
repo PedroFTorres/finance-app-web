@@ -5,6 +5,7 @@
   const key = 'arolix-public-analytics-v1';
   const lifetime = 180 * 24 * 60 * 60 * 1000;
   const pages = {
+    '/aplicativo-controle-financeiro-como-escolher.html': ['/aplicativo-controle-financeiro-como-escolher.html', 'Aplicativo de controle financeiro: como escolher | Arolix'],
     '/regra-50-30-20.html': ['/regra-50-30-20.html', 'Regra 50/30/20: calculadora grátis e exemplos | Arolix'],
     '/orcamento-familiar.html': ['/orcamento-familiar.html', 'Orçamento familiar: como fazer com exemplo | Arolix'],
     '/planilha-de-controle-financeiro-pessoal.html': ['/planilha-de-controle-financeiro-pessoal.html', 'Planilha de controle financeiro pessoal | Arolix'],

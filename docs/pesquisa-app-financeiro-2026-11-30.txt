@@ -1,0 +1,24 @@
+Pesquisa de palavras-chave para guia comercial do Arolix
+Consulta realizada: 30/11/2026, diretamente no Planejador de palavras-chave do Google Ads.
+Segmentação observada na interface: Brasil; Portuguese; rede Google (sem parceiros).
+Histórico: últimos 12 meses, 11/2025 a 10/2026.
+Método: Descobrir novas palavras-chave; coluna Média de pesquisas mensais em ordem decrescente.
+Filtro ativo: excluir ideias para adultos.
+Sementes: aplicativo de controle financeiro; app para controlar despesas; app de controle financeiro; aplicativo para organizar finanças; aplicativo de finanças pessoais; controle financeiro pessoal; app controle de gastos; aplicativo controle de gastos.
+
+Termos selecionados e faixas exibidas (não são volumes exatos):
+aplicativo de controle financeiro | 1 mil - 10 mil/mês | concorrência de anúncios: Médio | lance baixo/alto: R$ 1,00 / R$ 6,48
+app de controle financeiro | 1 mil - 10 mil/mês | concorrência de anúncios: Médio | lance baixo/alto: R$ 1,04 / R$ 6,78
+app controle financeiro | 1 mil - 10 mil/mês | concorrência de anúncios: Médio | lance baixo/alto: R$ 0,73 / R$ 5,09
+controle financeiro pessoal | 1 mil - 10 mil/mês | concorrência de anúncios: Alto | lance baixo/alto: R$ 1,15 / R$ 4,45
+
+Outros resultados visíveis na maior faixa: planejamento financeiro pessoal; melhor app controle financeiro pessoal grátis (ambos 1 mil - 10 mil/mês).
+Excluídos como foco principal por intenção mais ampla/informativa ou expectativa de gratuidade permanente, respectivamente.
+Não foi determinado um ranking exato dentro das faixas empatadas. Não somar volumes de variantes: podem existir agrupamentos e sobreposição. Concorrência do Ads NÃO é dificuldade de SEO. Histórico mensal não prevê tráfego nem vendas para o Arolix.
+
+Decisão editorial:
+Home mantém proposta direta de produto. Novo guia atende à intenção de comparação e escolha antes da contratação, com critérios concretos, limitações do produto, preços transparentes e CTAs para cadastro e plano.
+Termos relacionados usados de forma natural, sem exigir repetição literal de todas as variantes (app controle financeiro é representado pela variante gramatical app de controle financeiro).
+Não anunciar ranking independente, app nativo, notificações, sincronização bancária ou gratuidade permanente.
+URL preparada: /aplicativo-controle-financeiro-como-escolher.html
+Publicação autorizada em 30/11/2026. Solicitação de indexação ficará a cargo do usuário, conforme pedido de envio da URL.

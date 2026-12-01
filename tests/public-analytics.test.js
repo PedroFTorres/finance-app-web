@@ -6,6 +6,7 @@ const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 test('medição está presente somente nas páginas públicas autorizadas', () => {
   const allowed = ['index.html', 'vendas.html', 'controle-cartao-credito.html', 'como-controlar-compras-parceladas.html', 'como-organizar-contas-do-mes.html', 'como-controlar-gastos-por-categoria.html', 'planilha-de-controle-financeiro-pessoal.html', 'orcamento-familiar.html', 'regra-50-30-20.html'];
+  allowed.push('aplicativo-controle-financeiro-como-escolher.html');
   const files = fs.readdirSync(root).filter(file => file.endsWith('.html'));
   files.push('investimentos/index.html', 'capitalizacao/index.html');
   for (const file of files) {
