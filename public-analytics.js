@@ -54,10 +54,22 @@
       const url = new URL(document.referrer);
       if (['https:', 'http:'].includes(url.protocol) && !['arolix.com.br', 'www.arolix.com.br'].includes(url.hostname)) referrer = url.origin + '/';
     } catch { /* No referrer. Never forward private paths or query strings. */ }
+    // Recognize the campaign without forwarding arbitrary query parameters.
+    const query = new URLSearchParams(location.search);
+    const campaign = query.get('utm_source') === 'google' &&
+      query.get('utm_medium') === 'cpc' &&
+      query.get('utm_campaign') === 'arolix_pesquisa_controle_financeiro';
     window.gtag('set', {
       page_location: 'https://arolix.com.br' + page[0], page_referrer: referrer, page_title: page[1],
       allow_google_signals: false, allow_ad_personalization_signals: false
     });
+    if (campaign) {
+      window.gtag('set', {
+        campaign_source: 'google',
+        campaign_medium: 'cpc',
+        campaign_name: 'arolix_pesquisa_controle_financeiro'
+      });
+    }
     window.gtag('js', new Date());
     window.gtag('config', id, {
       send_page_view: false, cookie_expires: lifetime / 1000, cookie_update: false,
