@@ -478,7 +478,7 @@ button:disabled {
   border: 1px solid var(--border);
   border-radius: 18px;
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.8fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   background: linear-gradient(180deg, #fff, #fbfbff);
 }
@@ -565,7 +565,7 @@ button:disabled {
 
 .invest-meta {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 9px;
 }
 
@@ -574,6 +574,46 @@ button:disabled {
   background: #fff;
   border: 1px solid var(--border);
   padding: 11px;
+}
+
+.invest-product-heading h3 { margin-top: 10px; }
+.invest-product-details { grid-row: 3; }
+.invest-product-details summary,
+.investment-statement > summary { cursor: pointer; color: var(--purple-dark); font-weight: 700; padding: 12px 0; }
+.invest-product-details { border-top: 1px solid var(--border); }
+.invest-product-details p { overflow-wrap: anywhere; }
+.investment-statement { min-width: 0; border-top: 1px solid var(--border); }
+.investment-statement > summary { padding: 16px 0 2px; }
+.investment-statement > summary span { color: var(--muted); font-size: 12px; font-weight: 400; margin-left: 10px; }
+.statement-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 12px 0 18px; }
+.statement-filters label { flex: 1 1 160px; margin: 0; min-width: 0; }
+.statement-filters [hidden] { display: none !important; }
+.statement-filters input, .statement-filters select { display: block; width: 100%; margin-top: 6px; min-height: 44px; }
+.statement-totals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.statement-totals > div { background: #f8f7fc; border-radius: 10px; padding: 12px 14px; }
+.statement-totals span, .statement-totals strong { display: block; }
+.statement-totals span { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+.invest-card .statement-help { color: var(--muted); font-size: 12px; line-height: 1.6; margin: 12px 0; }
+.statement-table caption { text-align: left; padding: 10px 9px; font-size: 12px; color: var(--muted); }
+.statement-table th, .statement-table td { vertical-align: top; font-variant-numeric: tabular-nums; }
+.statement-table td:not(:nth-child(2)) { white-space: nowrap; }
+.statement-kind { display: inline-block; border-radius: 6px; padding: 3px 7px; font-weight: 600; background: var(--purple-soft); color: var(--purple-dark); }
+.statement-kind.resgate { background: #fff3e5; color: #945809; }
+.statement-position { margin-top: 8px; font-size: 12px; min-width: 150px; }
+.statement-position summary { cursor: pointer; color: var(--muted); }
+.statement-position p { line-height: 1.6; }
+.invest-card .statement-empty { text-align: center; padding: 25px 16px; background: #f8f9fc; border-radius: 10px; font-size: 14px; }
+.statement-pagination { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 12px; padding-top: 12px; font-size: 12px; color: var(--muted); }
+.statement-pagination > span:first-child { margin-right: auto; }
+.statement-pagination button { min-height: 40px; }
+.investment-statement summary:focus-visible, .invest-product-details summary:focus-visible,
+.investment-statement [tabindex]:focus-visible { outline: 2px solid var(--purple); outline-offset: 4px; }
+
+@media (max-width: 600px) {
+  .investment-statement > summary span { display: block; margin: 6px 0 0; }
+  .statement-totals { grid-template-columns: 1fr; }
+  .statement-pagination { justify-content: center; gap: 8px; }
+  .statement-pagination > span:first-child { width: 100%; text-align: center; margin: 0; }
 }
 
 .positive {
