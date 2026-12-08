@@ -9,6 +9,7 @@ const state = {
   contas: [],
   investimentos: [],
   resgates: [],
+  capitalizacao: { status:"loading", data:null },
   formMode: "novo"
 };
 
@@ -722,6 +723,8 @@ function activateInvestmentTab(tabName, mode = null) {
     const isActive = button.dataset.investTab === tabName &&
       (!button.dataset.investMode || button.dataset.investMode === mode);
     button.classList.toggle("active", isActive);
+    if (isActive) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
   });
 
   document.querySelectorAll(".invest-tab-panel").forEach((panel) => {
@@ -846,11 +849,11 @@ async function loadSession() {
 
   if (!requireInvestmentAccess()) {
     setAccessAlert("Investimentos e CVM estão disponíveis apenas para usuários VIP.");
-    ["form-investimento", "form-resgate", "lista-investimentos"].forEach((id) => {
+    ["form-investimento", "form-resgate", "panel-carteira", "panel-extrato"].forEach((id) => {
       const node = el(id);
       if (node) node.classList.add("hidden");
     });
-    document.querySelectorAll(".invest-tabs, .invest-side").forEach((node) => node.classList.add("hidden"));
+    document.querySelectorAll(".invest-tabs, .invest-side, .portfolio-navigation").forEach((node) => node.classList.add("hidden"));
     return false;
   }
 
@@ -969,6 +972,7 @@ async function loadInvestimentos() {
   if (error) throw error;
   state.investimentos = data || [];
   await loadResgates();
+  await loadCapitalizacaoCarteira();
   renderInvestimentos();
   renderProdutoOptions();
   renderResgatePreview();
@@ -982,12 +986,44 @@ async function loadResgates() {
     .order("data_resgate", { ascending: false }));
 
   if (error) {
-    console.warn("Tabela de resgates ainda não disponível.", error);
-    state.resgates = [];
-    return;
+    throw new Error("Não foi possível carregar os resgates. Os saldos não foram atualizados.");
   }
 
   state.resgates = data || [];
+}
+
+async function loadCapitalizacaoCarteira() {
+  if (!requireInvestmentAccess()) throw new Error("Acesso privado necessário para carregar a carteira.");
+  const load = async (table, columns = "*") => {
+    const result = await window.ArolixRuntime.selectAll(supabase.from(table).select(columns).eq("user_id", state.user.id).order("id"));
+    if (result.error) throw result.error;
+    return result.data || [];
+  };
+  try {
+    const titulos = await load("capitalizacao_titulos");
+    const data = {titulos,pagamentos:[],recebimentos:[],despesas:[],compras:[],faturas:[],receitas:[],movimentacoes:[]};
+    if (titulos.length) {
+      const names = ["pagamentos","recebimentos","despesas","compras","faturas","receitas"];
+      const results = await Promise.all([
+        load("capitalizacao_pagamentos"), load("capitalizacao_recebimentos"),
+        load("despesas","id,valor,data,data_baixa,baixado,cartao_fatura_id,cartao_pagamento_parcial"),
+        load("cartao_lancamentos","id,valor,data_compra,data_fatura,tipo,cartao_id,fatura_id,despesa_id"),
+        load("cartao_faturas","id,cartao_id,mes,ano,pago,status"),
+        load("receitas","id,valor,data,data_baixa,baixado")
+      ]);
+      names.forEach((name,index) => { data[name] = results[index]; });
+      const ids = data.recebimentos.map(link => link.receita_id);
+      if (ids.length) {
+        const result = await window.ArolixRuntime.selectIn(batch => supabase.from("movimentacoes").select("lancamento_id,valor,tipo").eq("user_id",state.user.id).in("lancamento_id",batch),ids);
+        if (result.error) throw result.error;
+        data.movimentacoes = result.data || [];
+      }
+    }
+    state.capitalizacao = {status:"ready",data};
+  } catch (error) {
+    console.warn("Capitalização indisponível no extrato consolidado.",error);
+    state.capitalizacao = {status:"error",data:null};
+  }
 }
 
 function renderProdutoOptions() {
@@ -1111,29 +1147,6 @@ async function criarContaInvestimento() {
 }
 
 
-function accountName(id) {
-  return state.contas.find(c => c.id === id)?.nome || "-";
-}
-
-// O extrato usa eventos efetivos, não o resgatado acumulado de cada aporte.
-function investmentStatementEntries(grupo, resgates = state.resgates) {
-  const ids = new Set(grupo.aportes.map(aporte => aporte.id));
-  const aportes = grupo.aportes.map(aporte => ({
-    id: `aporte-${aporte.id}`, data: aporte.data_aplicacao, tipo: "aporte",
-    principal: Number(aporte.valor_aplicado || 0), liquido: null,
-    rendimento: null, impostos: null
-  }));
-  const retiradas = resgates.filter(resgate => ids.has(resgate.investimento_id)).map(resgate => ({
-    id: `resgate-${resgate.id}`, data: resgate.data_resgate, tipo: "resgate",
-    principal: Number(resgate.valor_principal_resgatado || 0),
-    liquido: resgate.valor_liquido == null ? null : Number(resgate.valor_liquido),
-    rendimento: resgate.rendimento_bruto == null ? null : Number(resgate.rendimento_bruto),
-    impostos: Number(resgate.iof || 0) + Number(resgate.ir || 0)
-  }));
-  return [...aportes, ...retiradas].sort((a, b) =>
-    String(b.data).localeCompare(String(a.data)) || a.id.localeCompare(b.id));
-}
-
 function investmentStatementRange(mode, { month, year, start, end }) {
   if (mode === "all") return { start: "", end: "" };
   if (mode === "month" && /^\d{4}-(0[1-9]|1[0-2])$/.test(month || "")) {
@@ -1149,160 +1162,28 @@ function investmentStatementRange(mode, { month, year, start, end }) {
   return null;
 }
 
-function investmentStatementPage(entries, range, tipo = "all", requestedPage = 1) {
-  const filtered = entries.filter(entry => (!range.start || entry.data >= range.start) &&
-    (!range.end || entry.data <= range.end) && (tipo === "all" || entry.tipo === tipo));
-  const pages = Math.max(1, Math.ceil(filtered.length / 10));
-  const page = Math.max(1, Math.min(requestedPage, pages));
-  return {
-    rows: filtered.slice((page - 1) * 10, page * 10), page, pages, count: filtered.length,
-    aportes: filtered.filter(entry => entry.tipo === "aporte").reduce((sum, entry) => sum + entry.principal, 0),
-    resgates: filtered.filter(entry => entry.tipo === "resgate").reduce((sum, entry) => sum + entry.principal, 0)
-  };
-}
-
-function mountInvestmentStatement(card, grupo) {
-  const root = card.querySelector(".investment-statement");
-  const today = isoToday();
-  root.innerHTML = `
-    <summary>Ver extrato <span>Movimentações por período</span></summary>
-    <div class="statement-content">
-      <div class="statement-filters">
-        <label>Período<select data-filter="mode"><option value="month">Mês</option><option value="year">Ano</option><option value="custom">Personalizado</option><option value="all">Todo o histórico</option></select></label>
-        <label data-period="month">Mês de referência<input type="month" data-filter="month" value="${today.slice(0, 7)}"></label>
-        <label data-period="year" hidden>Ano de referência<input type="number" min="1900" max="9999" data-filter="year" value="${today.slice(0, 4)}"></label>
-        <label data-period="custom" hidden>De<input type="date" data-filter="start" value="${today.slice(0, 7)}-01"></label>
-        <label data-period="custom" hidden>Até<input type="date" data-filter="end" value="${today}"></label>
-        <label>Movimentação<select data-filter="type"><option value="all">Todas</option><option value="aporte">Aportes</option><option value="resgate">Resgates</option></select></label>
-      </div>
-      <div class="statement-results" aria-live="polite"></div>
-    </div>`;
-  let page = 1;
-  const entries = investmentStatementEntries(grupo);
-  const value = name => root.querySelector(`[data-filter="${name}"]`).value;
-  const render = () => {
-    const mode = value("mode");
-    root.querySelectorAll("[data-period]").forEach(field => { field.hidden = field.dataset.period !== mode; });
-    const range = investmentStatementRange(mode, { month: value("month"), year: value("year"), start: value("start"), end: value("end") });
-    const results = root.querySelector(".statement-results");
-    if (!range) {
-      results.innerHTML = '<p role="alert" class="statement-empty">Informe um período válido. A data inicial não pode ser posterior à final.</p>';
-      return;
-    }
-    const result = investmentStatementPage(entries, range, value("type"), page);
-    page = result.page;
-    const rows = result.rows.map(entry => {
-      const aporte = entry.tipo === "aporte" ? grupo.aportes.find(item => `aporte-${item.id}` === entry.id) : null;
-      const calc = aporte ? calculateInvestimento({ ...aporte, valor_aplicado: principalDisponivel(aporte) }) : null;
-      const position = aporte ? `<details class="statement-position"><summary>Posição atual</summary><p>Principal disponível: ${money(principalDisponivel(aporte))}<br>Líquido estimado hoje: ${money(calc.valorLiquido)}<br>${isFundoInvestimento(aporte) ? `Cota atual: ${formatDecimalBR(calc.cotaAtual, 8) || "—"}<br>Cotas disponíveis: ${formatDecimalBR(calc.quantidadeCotas, 8) || "—"}` : `IOF/IR estimados: ${calc.iofRate}% / ${calc.irRate}%`}</p></details>` : "";
-      return `<tr>
-      <td>${formatDateBR(entry.data)}</td><td><span class="statement-kind ${entry.tipo}">${entry.tipo === "aporte" ? "Aporte" : "Resgate"}</span>${position}</td>
-      <td>${money(entry.principal)}</td><td>${entry.rendimento == null ? "—" : money(entry.rendimento)}</td>
-      <td>${entry.impostos == null ? "—" : money(entry.impostos)}</td><td>${entry.liquido == null ? "—" : money(entry.liquido)}</td>
-    </tr>`;
-    }).join("");
-    results.innerHTML = `
-      <div class="statement-totals"><div><span>Aportes no filtro</span><strong>${money(result.aportes)}</strong></div><div><span>Principal resgatado no filtro</span><strong>${money(result.resgates)}</strong></div></div>
-      <p class="statement-help">${range.start ? `${formatDateBR(range.start)} a ${formatDateBR(range.end)}` : "Todo o histórico"} · ${result.count} registro(s). Os saldos do resumo são atuais e não mudam com o filtro.</p>
-      ${result.count ? `<div class="aportes-table-wrap" tabindex="0" role="region" aria-label="Tabela do extrato de ${escapeHtml(grupo.base.nome)}"><table class="aportes-table statement-table"><caption>Extrato de ${escapeHtml(grupo.base.nome)} · mais recentes primeiro</caption><thead><tr><th scope="col">Data</th><th scope="col">Movimento</th><th scope="col">Principal</th><th scope="col">Rendimento realizado</th><th scope="col">IOF + IR</th><th scope="col">Líquido resgatado</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="statement-empty">Nenhuma movimentação neste período. Selecione outro mês ou “Todo o histórico”.</p>'}
-      <p class="statement-help">Resgates que utilizam mais de um aporte aparecem separados por aporte de origem. Rendimentos e impostos são os registrados no resgate; não representam a rentabilidade do período.</p>
-      <div class="statement-pagination"><span>${result.count ? (page - 1) * 10 + 1 : 0}–${Math.min(page * 10, result.count)} de ${result.count}</span><button type="button" class="btn-secondary" data-page="prev" ${page === 1 ? "disabled" : ""}>Anterior</button><span>Página ${page} de ${result.pages}</span><button type="button" class="btn-secondary" data-page="next" ${page === result.pages ? "disabled" : ""}>Próxima</button></div>`;
-  };
-  root.addEventListener("change", event => {
-    if (!event.target.matches("[data-filter]")) return;
-    page = 1;
-    render();
-  });
-  root.addEventListener("click", event => {
-    const button = event.target.closest("[data-page]");
-    if (!button || button.disabled) return;
-    page += button.dataset.page === "next" ? 1 : -1;
-    render();
-    root.querySelector(`[data-page="${button.dataset.page}"]`).focus();
-  });
-  render();
-}
-
 function renderInvestimentos() {
-  const list = el("lista-investimentos");
-  list.innerHTML = "";
-
-  const grupos = buildProductGroups();
-
-  if (grupos.length === 0) {
-    list.innerHTML = "<p>Nenhuma aplicação cadastrada ainda.</p>";
-  }
-
-  const totals = {
-    aplicado: 0,
-    rendimento: 0,
-    iof: 0,
-    ir: 0,
-    liquido: 0
-  };
-
-  grupos.forEach((grupo) => {
-    const item = grupo.base;
-    const isFundo = isFundoInvestimento(item);
-    totals.aplicado += grupo.principalDisponivel;
-    totals.rendimento += grupo.rendimento;
-    totals.iof += grupo.iof;
-    totals.ir += grupo.ir;
-    totals.liquido += grupo.liquido;
-
-    const card = document.createElement("article");
-    card.className = "invest-card";
-    const tipoLabel = investmentTypeLabel(item.tipo, item);
-    const classeFundo = item.classe_fundo || getObservationField(item, "Classe do fundo");
-    const administradorFundo = item.administrador || getObservationField(item, "Administrador/gestor") || item.instituicao;
-    const indicadorProduto = isFundo
-      ? escapeHtml(classeFundo || "Fundo")
-      : `${Number(item.percentual_cdi || 0).toLocaleString("pt-BR")}% do CDI`;
-    card.innerHTML = `
-      <div class="invest-product-heading">
-        <span class="pill">${tipoLabel} • ${indicadorProduto}</span>
-        <h3>${escapeHtml(item.nome)}</h3>
-        <p><strong>Instituição:</strong> ${escapeHtml(item.instituicao || "-")}</p>
-        <p>${grupo.aportes.length} aporte(s) · Conta: ${escapeHtml(accountName(item.conta_investimento_id))}</p>
-      </div>
-      <details class="invest-product-details">
-        <summary>Informações do produto e atualização</summary>
-        <p><strong>CNPJ:</strong> ${formatCnpj(item.cnpj_emissor)}</p>
-        ${isFundo ? `<p><strong>Classe:</strong> ${escapeHtml(classeFundo || "-")} • <strong>Administrador:</strong> ${escapeHtml(administradorFundo || "-")}</p>` : ""}
-        <p><strong>Aportes:</strong> ${grupo.aportes.length}${!isFundo ? ` • <strong>Vencimento:</strong> ${formatDateBR(item.data_vencimento)}` : ""}</p>
-        ${!isFundo && item.liquidez === "carencia" ? `<p><strong>Carência:</strong> ${formatDateBR(item.data_carencia)}${item.dias_carencia ? ` • ${Number(item.dias_carencia)} dias` : ""}</p>` : ""}
-        <p><strong>Destino:</strong> ${escapeHtml(accountName(item.conta_investimento_id))}</p>
-        ${isFundo ? `
-          <div class="fund-balance-update">
-            <div>
-              <strong>Cotas pela CVM</strong>
-              <span>Atualiza cota de aplicação e cota atual pelo CNPJ do fundo.</span>
-            </div>
-            <button class="btn-secondary btn-atualizar-cotas-cvm" type="button" data-produto-id="${escapeHtml(grupo.id)}">Atualizar pela CVM</button>
-          </div>
-          <p class="fund-note">O rendimento do fundo é calculado por quantidade de cotas vezes a cota atual oficial da CVM.</p>
-        ` : ""}
-        ${item.observacoes ? `<p><strong>Obs.:</strong> ${escapeHtml(item.observacoes)}</p>` : ""}
-      </details>
-      <div class="invest-meta" aria-label="Posição atual do investimento">
-        <div><span>Principal disponível</span><strong>${money(grupo.principalDisponivel)}</strong></div>
-        <div><span>Rendimento bruto</span><strong class="${grupo.rendimento >= 0 ? "positive" : "negative"}">${money(grupo.rendimento)}</strong></div>
-        <div><span>IOF estimado</span><strong class="negative">${money(grupo.iof)}</strong></div>
-        <div><span>IR estimado</span><strong class="negative">${money(grupo.ir)}</strong></div>
-        <div><span>Total aportado</span><strong>${money(grupo.principalAplicado)}</strong></div>
-        <div><span>Líquido estimado</span><strong>${money(grupo.liquido)}</strong></div>
-      </div>
-      <details class="investment-statement"></details>
-    `;
-    list.appendChild(card);
-    mountInvestmentStatement(card, grupo);
+  const grupos = buildProductGroups().map(group => ({...group, isFund:isFundoInvestimento(group.base)}));
+  const model = window.ArolixPortfolioModel.build(grupos, state.resgates, state.capitalizacao, isoToday(), window.ArolixCapitalizacao);
+  window.ArolixPortfolioView.render(model, {
+    today:isoToday(), range:investmentStatementRange,
+    statement:() => activateInvestmentTab("extrato"),
+    transaction:(mode, groupId) => {
+      activateInvestmentTab(mode === "aporte" ? "aplicacao" : "resgate", mode === "aporte" ? "aporte" : null);
+      if (mode === "aporte") {
+        el("invest-produto-existente").value = groupId;
+        preencherProdutoExistente();
+        el("invest-valor").focus();
+      } else {
+        el("resgate-produto").value = groupId;
+        renderResgatePreview();
+        el("resgate-valor").focus();
+      }
+    }
   });
-
-  el("total-aplicado").textContent = money(totals.aplicado);
-  el("total-rendimento").textContent = money(totals.rendimento);
-  el("total-iof").textContent = money(totals.iof);
-  el("total-ir").textContent = money(totals.ir);
-  el("total-liquido").textContent = money(totals.liquido);
+  const values = { "total-aplicado":model.summary.principal, "total-rendimento":grupos.reduce((sum,g)=>sum+g.rendimento,0),
+    "total-iof":grupos.reduce((sum,g)=>sum+g.iof,0), "total-ir":grupos.reduce((sum,g)=>sum+g.ir,0) };
+  Object.entries(values).forEach(([id,value]) => { el(id).textContent = money(value); });
 }
 
 async function atualizarCotasFundoPelaCvm(produtoId) {
@@ -1747,12 +1628,20 @@ async function boot() {
     window.location.href = "../login.html";
   };
   el("btn-recarregar").onclick = async () => {
-    await loadContas();
-    await loadInvestimentos();
+    const button = el("btn-recarregar");
+    button.disabled = true;
+    setCarteiraMessage("Atualizando carteira e extrato...");
+    try {
+      await loadContas();
+      await loadInvestimentos();
+      setCarteiraMessage("Carteira e extrato atualizados.",true);
+    } catch (error) {
+      setCarteiraMessage(`${error.message} A tela pode conter dados da atualização anterior.`);
+    } finally { button.disabled = false; }
   };
   el("btn-criar-conta-investimento").onclick = criarContaInvestimento;
   el("btn-buscar-cotas-cvm").onclick = buscarCotasFormulario;
-  el("lista-investimentos").addEventListener("click", (event) => {
+  el("portfolio-product-dialog").addEventListener("click", (event) => {
     const button = event.target.closest(".btn-atualizar-cotas-cvm");
     if (!button) return;
     atualizarCotasFundoPelaCvm(button.dataset.produtoId);

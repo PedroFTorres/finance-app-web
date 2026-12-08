@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Investimentos - Arolix</title>
   <link rel="icon" type="image/png" href="../favicon.png">
-  <link rel="stylesheet" href="investimentos.css?v=20261207-1">
+  <link rel="stylesheet" href="investimentos.css?v=20261207-2">
   <link rel="stylesheet" href="../interface.css?v=20261130-3">
   <meta name="theme-color" content="#7552cf">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,6 +15,7 @@
   <link rel="manifest" href="../site.webmanifest">
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/pwa/apple-touch-icon.png">
   <link rel="stylesheet" href="../mobile.css?v=20261018-1">
+  <link rel="stylesheet" href="carteira.css?v=20261207-2">
   <script src="../pwa.js?v=20261018-1" defer></script>
 </head>
 <body class="arolix-app" data-module="investimentos">
@@ -30,28 +31,29 @@
   </header>
 
   <main class="invest-container">
-    <section class="hero-card">
+    <section class="portfolio-heading">
       <div>
-        <h1>Investimentos</h1>
+        <span class="portfolio-eyebrow">SEU DINHEIRO, EM PERSPECTIVA</span>
+        <h1>Investimentos e capitalização</h1>
         <p>
-          Controle de aplicações, aportes e resgates por tipo de produto: CDB, fundos de investimento
-          e outros ativos acompanhados por regras próprias de rentabilidade.
+          Veja o que continua aplicado e acompanhe todas as movimentações em um extrato único.
         </p>
-      </div>
-      <div class="hero-values">
-        <span>Total líquido estimado</span>
-        <strong id="total-liquido">R$ 0,00</strong>
       </div>
     </section>
 
     <section id="access-alert" class="alert hidden"></section>
 
-    <nav class="invest-tabs" aria-label="Menu do módulo de investimentos">
-      <button class="invest-tab active" type="button" data-invest-tab="carteira">Carteira</button>
-      <button class="invest-tab" type="button" data-invest-tab="aplicacao" data-invest-mode="novo">Nova aplicação</button>
-      <button class="invest-tab" type="button" data-invest-tab="aplicacao" data-invest-mode="aporte">Aporte</button>
-      <button class="invest-tab" type="button" data-invest-tab="resgate">Resgate</button>
+    <div class="portfolio-navigation">
+    <nav class="invest-tabs portfolio-tabs" aria-label="Consulta da carteira">
+      <button class="invest-tab active" type="button" data-invest-tab="carteira" aria-current="page">Carteira</button>
+      <button class="invest-tab" type="button" data-invest-tab="extrato">Extrato consolidado</button>
     </nav>
+    <div class="portfolio-actions" aria-label="Registrar operações de investimento">
+      <button class="invest-tab" type="button" data-invest-tab="aplicacao" data-invest-mode="novo">Nova aplicação</button>
+      <button class="invest-tab" type="button" data-invest-tab="aplicacao" data-invest-mode="aporte">Novo aporte</button>
+      <button class="invest-tab" type="button" data-invest-tab="resgate">Registrar resgate</button>
+    </div>
+    </div>
 
     <section id="panel-aplicacao" class="grid invest-tab-panel hidden">
       <form id="form-investimento" class="panel">
@@ -178,7 +180,7 @@
       <section class="panel">
         <h2>Resumo da carteira</h2>
         <div class="summary-list">
-          <div><span>Valor aplicado</span><strong id="total-aplicado">R$ 0,00</strong></div>
+          <div><span>Capital ainda aplicado</span><strong id="total-aplicado">R$ 0,00</strong></div>
           <div><span>Rendimento bruto</span><strong id="total-rendimento">R$ 0,00</strong></div>
           <div><span>IOF estimado</span><strong id="total-iof">R$ 0,00</strong></div>
           <div><span>IR estimado</span><strong id="total-ir">R$ 0,00</strong></div>
@@ -245,15 +247,25 @@
       </form>
     </section>
 
-    <section id="panel-carteira" class="panel invest-tab-panel active">
-      <div class="section-title">
-        <h2>Minha carteira</h2>
-        <button id="btn-recarregar" class="btn-secondary">Recarregar</button>
-      </div>
+    <section id="panel-carteira" class="portfolio-panel invest-tab-panel active" aria-label="Visão geral da carteira">
+      <div class="portfolio-section-heading"><div><h2>Sua posição atual</h2><p>Valores de CDBs e fundos. Capitalização é acompanhada separadamente abaixo.</p></div><button id="btn-recarregar" class="btn-secondary">Atualizar carteira</button></div>
       <p id="carteira-msg" class="msg"></p>
-      <div id="lista-investimentos" class="invest-list"></div>
+      <div id="portfolio-summary" class="portfolio-summary"></div>
+      <div id="portfolio-cap-summary"></div>
+      <section class="portfolio-products"><div class="portfolio-section-heading"><div><h2>Seus produtos</h2><p>Abra os detalhes ou consulte as movimentações de um produto.</p></div><div id="portfolio-product-filters" class="portfolio-product-filters"></div></div><div id="lista-investimentos"></div></section>
+    </section>
+
+    <section id="panel-extrato" class="portfolio-panel invest-tab-panel hidden" aria-labelledby="portfolio-statement-heading">
+      <div class="portfolio-section-heading"><div><h2 id="portfolio-statement-heading" tabindex="-1">Extrato consolidado</h2><p>Aportes, resgates, contribuições e prêmios, sem precisar abrir produto por produto.</p></div></div>
+      <div id="portfolio-statement-filters" class="portfolio-statement-filters"></div>
+      <div id="portfolio-statement-results" aria-live="polite"></div>
     </section>
   </main>
+
+  <dialog id="portfolio-product-dialog" class="portfolio-dialog" aria-labelledby="portfolio-detail-heading">
+    <header><h2 id="portfolio-detail-heading"></h2><button id="portfolio-dialog-close" type="button" class="btn-secondary" aria-label="Fechar detalhes">Fechar ✕</button></header>
+    <div id="portfolio-detail-content"></div>
+  </dialog>
 
   <script src="../interface.js?v=20261130-3"></script>
   <script src="../vendor/supabase-2.108.2.js"></script>
@@ -263,6 +275,9 @@
   <script src="../premium-access-client.js?v=20261130-3"></script>
   <script src="../runtime-utils.js?v=20261012-1"></script>
   <script src="../security.js?v=20261012-1"></script>
-  <script src="investimentos.js?v=20261207-1"></script>
+  <script src="../capitalizacao/regras.js?v=20261207-2"></script>
+  <script src="carteira-model.js?v=20261207-2"></script>
+  <script src="carteira-view.js?v=20261207-2"></script>
+  <script src="investimentos.js?v=20261207-2"></script>
 </body>
 </html>
