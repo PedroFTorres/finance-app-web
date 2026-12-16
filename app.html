@@ -654,10 +654,10 @@
     <select id="conta-baixa-select" class="hidden"></select>
     <div id="conta-baixa-list" class="conta-baixa-list"></div>
 
-    <label>Comprovantes em PDF (opcional)</label>
-    <input type="file" id="comprovante-baixa" accept="application/pdf" multiple>
+    <label for="comprovante-baixa">Comprovantes em PDF (opcional)</label>
+    <input type="file" id="comprovante-baixa" accept="application/pdf,.pdf" multiple>
     <small class="field-hint">
-      Anexe boleto, nota e comprovante de pagamento em PDF na baixa total. Máximo: 10 MB por arquivo.
+      Os PDFs ficam vinculados a este pagamento, parcial ou total. Máximo: 10 MB por arquivo. Você também pode anexar depois na linha da baixa.
     </small>
 
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px;">
@@ -944,7 +944,7 @@
   <script src="reports.js?v=20261031-2"></script>
   <script src="dashboard-overview.js?v=20261026-1"></script>
   <script src="payment-actions.js?v=20261030-1"></script>
-  <script src="app.js?v=20261130-1"></script>
+  <script src="app.js?v=20261216-1"></script>
   <link rel="stylesheet" href="onboarding/onboarding.css?v=20260809-1">
   <script src="onboarding/onboarding.js?v=20261012-1"></script>
 </body>

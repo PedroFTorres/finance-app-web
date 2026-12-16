@@ -283,27 +283,34 @@ async function removeComprovantes(paths) {
 
 // Anexar depois da baixa altera somente os metadados dos documentos.
 // Não passa pela edição financeira nem propaga anexos para a recorrência.
-async function appendComprovantesLancamento(tipo, id, files) {
+async function appendComprovantesLancamento(tipo, id, files, parcial = false) {
   if (!STATE.user?.id || !hasFinancialAccess()) throw new Error("Acesso não autorizado.");
   if (!["receita", "despesa"].includes(tipo) || !id) throw new Error("Lançamento inválido.");
   if (!files.length) throw new Error("Selecione pelo menos um PDF.");
   files.forEach(validateComprovanteFile);
-  const tabela = tipo === "receita" ? "receitas" : "despesas";
-  const { data: original, error } = await supabase.from(tabela)
-    .select("id, baixado, comprovantes, comprovante_path, comprovante_nome, comprovante_uploaded_at")
-    .eq("id", id).eq("user_id", STATE.user.id).maybeSingle();
+  const tabela = parcial ? "movimentacoes" : (tipo === "receita" ? "receitas" : "despesas");
+  const alvo = query => {
+    query = query.eq("id", id).eq("user_id", STATE.user.id);
+    return parcial
+      ? query.eq("tipo", tipo === "receita" ? "credito" : "debito")
+        .is("lancamento_id", null).ilike("descricao", "%(Baixa parcial,%")
+      : query.eq("baixado", true);
+  };
+  const colunas = parcial ? "id, comprovantes"
+    : "id, comprovantes, comprovante_path, comprovante_nome, comprovante_uploaded_at";
+  const { data: original, error } = await alvo(supabase.from(tabela).select(colunas)).maybeSingle();
   if (error) throw error;
-  if (!original?.baixado) throw new Error("O lançamento não está mais baixado. Atualize a lista antes de anexar.");
-  const enviados = await uploadComprovantesBaixa(files, tipo, id);
+  if (!original) throw new Error("A baixa não foi encontrada ou foi cancelada. Atualize a lista antes de anexar.");
+  const enviados = await uploadComprovantesBaixa(files, parcial ? "baixa-parcial" : tipo, id);
   try {
     const comprovantes = [...getComprovantesItem(original), ...enviados];
     const principal = comprovantes[0];
-    let query = supabase.from(tabela).update({
+    let query = alvo(supabase.from(tabela).update(parcial ? { comprovantes } : {
       comprovantes,
       comprovante_path: principal.path,
       comprovante_nome: principal.nome,
       comprovante_uploaded_at: principal.uploaded_at
-    }).eq("id", id).eq("user_id", STATE.user.id).eq("baixado", true);
+    }));
     // Evita sobrescrever anexos enviados em outra aba durante o upload.
     query = original.comprovantes == null
       ? query.is("comprovantes", null)
@@ -335,11 +342,20 @@ function openComprovantesEditor(item, tipo) {
       const button = createTextElement("button", arquivo.nome || "Comprovante PDF", "btn-secondary");
       button.type = "button";
       button.onclick = () => abrirComprovantePath(arquivo.path);
-      li.appendChild(button); list.appendChild(li);
+      const download = createTextElement("button", "Baixar PDF", "btn-secondary");
+      download.type = "button";
+      download.setAttribute("aria-label", `Baixar ${arquivo.nome || "comprovante PDF"}`);
+      download.onclick = () => abrirComprovantePath(arquivo.path, true);
+      li.append(button, document.createTextNode(" "), download);
+      list.appendChild(li);
     });
   };
   renderFiles(); input.value = ""; status.textContent = "";
-  document.getElementById("comprovantes-lancamento").textContent = item.descricao || "Lançamento baixado";
+  document.getElementById("comprovantes-lancamento").textContent = [
+    item.descricao || "Lançamento baixado",
+    fmtDateBR(item.data_baixa || item.data),
+    fmtMoney(item.valor)
+  ].filter(Boolean).join(" · ");
   modal.classList.remove("hidden"); modal.setAttribute("aria-hidden", "false");
   const close = () => {
     if (IS_SAVING_COMPROVANTES) return;
@@ -364,12 +380,17 @@ function openComprovantesEditor(item, tipo) {
     save.disabled = true; cancel.disabled = true; input.disabled = true;
     status.textContent = "Enviando comprovantes…";
     try {
-      const comprovantes = await appendComprovantesLancamento(tipo, item.id, Array.from(input.files || []));
+      const comprovantes = await appendComprovantesLancamento(tipo, item.id, Array.from(input.files || []), item.baixa_parcial === true);
       Object.assign(item, { comprovantes });
       input.value = ""; renderFiles();
       status.textContent = "Comprovantes salvos. A baixa e os valores não foram alterados.";
       cancel.textContent = "Concluir";
-      await App.refreshLancamentos();
+      try {
+        await App.refreshLancamentos();
+      } catch (refreshError) {
+        console.error("Erro ao atualizar a lista de lançamentos", refreshError);
+        status.textContent = "Comprovantes salvos. Atualize a página para vê-los na lista.";
+      }
     } catch (error) {
       console.error("Erro ao anexar comprovantes", error);
       status.textContent = error.message || "Não foi possível anexar. Tente novamente.";
@@ -382,7 +403,7 @@ function openComprovantesEditor(item, tipo) {
   input.focus();
 }
 
-async function abrirComprovantePath(path) {
+async function abrirComprovantePath(path, download = false) {
   if (!path) {
     alert("Este lançamento ainda não tem comprovante.");
     return;
@@ -390,7 +411,7 @@ async function abrirComprovantePath(path) {
 
   const { data, error } = await supabase.storage
     .from(COMPROVANTES_BUCKET)
-    .createSignedUrl(path, 60 * 5);
+    .createSignedUrl(path, 60 * 5, { download });
 
   if (error || !data?.signedUrl) {
     console.error("Erro ao abrir comprovante:", error);
@@ -398,33 +419,13 @@ async function abrirComprovantePath(path) {
     return;
   }
 
-  window.open(data.signedUrl, "_blank", "noopener,noreferrer");
-}
-
-async function abrirComprovantes(item) {
-  const comprovantes = getComprovantesItem(item);
-
-  if (comprovantes.length === 0) {
-    alert("Este lançamento ainda não tem comprovante.");
-    return;
+  if (download) {
+    const link = document.createElement("a");
+    link.href = data.signedUrl;
+    link.click();
+  } else {
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
   }
-
-  if (comprovantes.length === 1) {
-    await abrirComprovantePath(comprovantes[0].path);
-    return;
-  }
-
-  const lista = comprovantes
-    .map((arquivo, index) => `${index + 1}. ${arquivo.nome || `Arquivo ${index + 1}`}`)
-    .join("\n");
-  const escolha = prompt(`Qual arquivo deseja abrir?\n\n${lista}`, "1");
-  const indice = Number(escolha) - 1;
-
-  if (!Number.isInteger(indice) || indice < 0 || indice >= comprovantes.length) {
-    return;
-  }
-
-  await abrirComprovantePath(comprovantes[indice].path);
 }
 
 // ================================ // CONTROLE DE PERÍODO — LANÇAMENTOS // ================================
@@ -1288,7 +1289,8 @@ const CategoriasService = {
           baixa_parcial_lancamento_id: original?.id || item.baixa_parcial_lancamento_id || null,
           categoria_nome: original ? categoriaNome(original.categoria_id) : (tipo === 'receita' ? 'Baixa parcial recebida' : 'Baixa parcial paga'),
           baixado: true,
-          baixa_parcial: true
+          baixa_parcial: true,
+          comprovantes: item.comprovantes
           };
         }));
       } catch (e) {
@@ -2781,28 +2783,16 @@ if (item.transferencia_id) {
     right.appendChild(btnBaixar);
   } else {
     const comprovantes = getComprovantesItem(item);
-    // Faturas continuam bloqueadas para edição financeira, mas aceitam anexos.
-    if (!item.baixa_parcial) {
-      const btnAnexar = createTextElement("button", "Anexar PDF", "receipt");
-      btnAnexar.addEventListener("click", () => openComprovantesEditor(item, tipo));
-      right.appendChild(btnAnexar);
-    }
-    if (comprovantes.length > 0) {
-      const btnComprovante = document.createElement("button");
-      btnComprovante.textContent = comprovantes.length > 1
-        ? `Comprovantes (${comprovantes.length})`
-        : "Comprovante";
-      btnComprovante.classList.add("receipt");
-      btnComprovante.addEventListener("click", () => {
-        abrirComprovantes(item);
-      });
-      right.appendChild(btnComprovante);
-    }
+    const btnComprovante = createTextElement("button",
+      comprovantes.length ? `Comprovantes (${comprovantes.length})` : "Anexar PDF", "receipt");
+    btnComprovante.type = "button";
+    btnComprovante.addEventListener("click", () => openComprovantesEditor(item, tipo));
+    right.appendChild(btnComprovante);
 
     const btnCancelar = document.createElement("button");
     btnCancelar.textContent = "Cancelar Baixa";
     btnCancelar.addEventListener("click", async () => {
-      if (!confirm("Cancelar baixa?")) return;
+      if (!confirm(comprovantes.length ? "Cancelar esta baixa e remover os PDFs anexados a ela? Baixe uma cópia antes, se precisar guardá-los." : "Cancelar baixa?")) return;
       if (btnCancelar.disabled) return;
       btnCancelar.disabled = true;
       let persisted = false;
@@ -2971,7 +2961,7 @@ openModalEditSemEscopo(item, tipo) {
 
   const anexosBox = document.getElementById("editar-comprovantes-box");
   if (anexosBox) {
-    anexosBox.classList.toggle("hidden", !item.baixado || item.baixa_parcial === true);
+    anexosBox.classList.toggle("hidden", !item.baixado);
     document.getElementById("editar-comprovantes").onclick = () => openComprovantesEditor(item, tipo);
   }
 
@@ -5083,11 +5073,6 @@ document.getElementById("confirmar-baixa")?.addEventListener("click", async () =
     const restante = Number((valorFinal - valorPago).toFixed(2));
     const baixaParcial = restante > 0.009;
 
-    if (baixaParcial && comprovanteFiles.length > 0) {
-      alert("Nesta primeira versão, os comprovantes em PDF podem ser anexados apenas em baixa total.");
-      return;
-    }
-
     comprovanteFiles.forEach(validateComprovanteFile);
 
     if (valorFinal <= 0) {
@@ -5138,6 +5123,12 @@ document.getElementById("confirmar-baixa")?.addEventListener("click", async () =
 
     // 🔹 cria movimentação (extrato)
     const novaMovimentacaoId = uid();
+    const comprovantes = await uploadComprovantesBaixa(
+      comprovanteFiles,
+      baixaParcial ? "baixa-parcial" : tipo,
+      baixaParcial ? novaMovimentacaoId : lancamento.id
+    );
+    comprovantesEnviadosPaths = comprovantes.map(arquivo => arquivo.path);
     const { error: insertErr } = await supabase
       .from("movimentacoes")
       .insert([{
@@ -5154,14 +5145,14 @@ document.getElementById("confirmar-baixa")?.addEventListener("click", async () =
         data: dataBaixa,
         lancamento_id: baixaParcial ? null : lancamento.id,
         baixa_parcial_lancamento_id: baixaParcial ? lancamento.id : null,
-        baixa_parcial_ajuste: baixaParcial ? Number((juros-desconto).toFixed(2)) : 0
+        baixa_parcial_ajuste: baixaParcial ? Number((juros-desconto).toFixed(2)) : 0,
+        ...(baixaParcial && comprovantes.length ? { comprovantes } : {})
       }]);
 
     // 🔒 trata erro de duplicidade do UNIQUE no banco
     if (insertErr) {
       if (!baixaParcial && insertErr.code === "23505") {
-        alert("Este lançamento já foi baixado.");
-        return;
+        throw new Error("Este lançamento já foi baixado.");
       }
       throw insertErr;
     }
@@ -5180,12 +5171,6 @@ document.getElementById("confirmar-baixa")?.addEventListener("click", async () =
         .eq("user_id", STATE.user.id);
       if (updateParcialErr) throw updateParcialErr;
     } else {
-      const comprovantes = await uploadComprovantesBaixa(
-        comprovanteFiles,
-        tipo,
-        lancamento.id
-      );
-      comprovantesEnviadosPaths = comprovantes.map(arquivo => arquivo.path);
       const comprovantePrincipal = comprovantes[0] || null;
 
       // 🔹 marca lançamento como baixado
@@ -5233,7 +5218,7 @@ document.getElementById("confirmar-baixa")?.addEventListener("click", async () =
         .eq("id", movimentacaoCriadaId)
         .eq("user_id", STATE.user.id);
     }
-    if (lancamentoOriginal?.id) {
+    if (movimentacaoCriadaId && lancamentoOriginal?.id) {
       const tabelaLancamento = BAIXA_ATUAL?.tipo === "receita" ? "receitas" : "despesas";
       await supabase
         .from(tabelaLancamento)
