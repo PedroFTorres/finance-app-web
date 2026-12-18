@@ -272,25 +272,35 @@ async function uploadComprovantesBaixa(files, tipo, lancamentoId) {
 
 async function removeComprovantes(paths) {
   const validPaths = (paths || []).filter(Boolean);
-  if (validPaths.length === 0) return;
-
-  const { error } = await supabase.storage
-    .from(COMPROVANTES_BUCKET)
-    .remove(validPaths);
-
-  if (error) console.warn("Não foi possível remover comprovantes:", error);
+  if (validPaths.length === 0) return true;
+  try {
+    const { error } = await supabase.storage.from(COMPROVANTES_BUCKET).remove(validPaths);
+    if (error) throw error;
+    return true;
+  } catch (error) {
+    console.warn("Não foi possível remover comprovantes:", error);
+    return false;
+  }
 }
 
-// Anexar depois da baixa altera somente os metadados dos documentos.
-// Não passa pela edição financeira nem propaga anexos para a recorrência.
-async function appendComprovantesLancamento(tipo, id, files, parcial = false) {
-  if (!STATE.user?.id || !hasFinancialAccess()) throw new Error("Acesso não autorizado.");
+function comprovantesPatch(comprovantes, parcial) {
+  if (parcial) return { comprovantes };
+  return {
+    comprovantes,
+    comprovante_path: comprovantes[0]?.path || null,
+    comprovante_nome: comprovantes[0]?.nome || null,
+    comprovante_uploaded_at: comprovantes[0]?.uploaded_at || null
+  };
+}
+
+// Operações de anexos não passam pela edição financeira ou pela recorrência.
+async function comprovantesDaBaixa(tipo, id, parcial) {
+  const userId = STATE.user?.id;
+  if (!userId || !hasFinancialAccess()) throw new Error("Acesso não autorizado.");
   if (!["receita", "despesa"].includes(tipo) || !id) throw new Error("Lançamento inválido.");
-  if (!files.length) throw new Error("Selecione pelo menos um PDF.");
-  files.forEach(validateComprovanteFile);
   const tabela = parcial ? "movimentacoes" : (tipo === "receita" ? "receitas" : "despesas");
   const alvo = query => {
-    query = query.eq("id", id).eq("user_id", STATE.user.id);
+    query = query.eq("id", id).eq("user_id", userId);
     return parcial
       ? query.eq("tipo", tipo === "receita" ? "credito" : "debito")
         .is("lancamento_id", null).ilike("descricao", "%(Baixa parcial,%")
@@ -300,29 +310,52 @@ async function appendComprovantesLancamento(tipo, id, files, parcial = false) {
     : "id, comprovantes, comprovante_path, comprovante_nome, comprovante_uploaded_at";
   const { data: original, error } = await alvo(supabase.from(tabela).select(colunas)).maybeSingle();
   if (error) throw error;
-  if (!original) throw new Error("A baixa não foi encontrada ou foi cancelada. Atualize a lista antes de anexar.");
-  const enviados = await uploadComprovantesBaixa(files, parcial ? "baixa-parcial" : tipo, id);
-  try {
-    const comprovantes = [...getComprovantesItem(original), ...enviados];
-    const principal = comprovantes[0];
-    let query = alvo(supabase.from(tabela).update(parcial ? { comprovantes } : {
-      comprovantes,
-      comprovante_path: principal.path,
-      comprovante_nome: principal.nome,
-      comprovante_uploaded_at: principal.uploaded_at
-    }));
-    // Evita sobrescrever anexos enviados em outra aba durante o upload.
+  if (!original) throw new Error("A baixa não foi encontrada ou foi cancelada. Atualize a lista.");
+  const salvar = async comprovantes => {
+    let query = alvo(supabase.from(tabela).update(comprovantesPatch(comprovantes, parcial)));
+    // Preserva alterações de anexos feitas por outra aba durante a operação.
     query = original.comprovantes == null
       ? query.is("comprovantes", null)
       : query.eq("comprovantes", JSON.stringify(original.comprovantes));
+    if (!parcial) {
+      query = original.comprovante_path == null
+        ? query.is("comprovante_path", null)
+        : query.eq("comprovante_path", original.comprovante_path);
+    }
     const { data: saved, error: saveError } = await query.select("id").maybeSingle();
     if (saveError) throw saveError;
-    if (!saved) throw new Error("O lançamento foi atualizado em outra janela. Tente anexar novamente.");
+    if (!saved) throw new Error("O lançamento foi atualizado em outra janela. Atualize a lista e tente de novo.");
+  };
+  return { atuais: getComprovantesItem(original), salvar, pasta: `${userId}/${parcial ? "baixa-parcial" : tipo}/${id}/` };
+}
+
+async function appendComprovantesLancamento(tipo, id, files, parcial = false) {
+  if (!files.length) throw new Error("Selecione pelo menos um PDF.");
+  files.forEach(validateComprovanteFile);
+  const { atuais, salvar } = await comprovantesDaBaixa(tipo, id, parcial);
+  const enviados = await uploadComprovantesBaixa(files, parcial ? "baixa-parcial" : tipo, id);
+  try {
+    const comprovantes = [...atuais, ...enviados];
+    await salvar(comprovantes);
     return comprovantes;
   } catch (saveError) {
     await removeComprovantes(enviados.map(arquivo => arquivo.path));
     throw saveError;
   }
+}
+
+async function excluirComprovanteLancamento(tipo, id, path, parcial = false) {
+  const { atuais, salvar, pasta } = await comprovantesDaBaixa(tipo, id, parcial);
+  const indice = path ? atuais.findIndex(arquivo => arquivo.path === path) : -1;
+  if (indice < 0) throw new Error("Este comprovante não está mais na baixa. Atualize a lista.");
+  const comprovantes = atuais.filter((_, index) => index !== indice);
+  // Primeiro confirma a remoção do vínculo, para nunca deixar um anexo
+  // listado apontando para um arquivo apagado se a atualização falhar.
+  await salvar(comprovantes);
+  const compartilhado = comprovantes.some(arquivo => arquivo.path === path);
+  const dentroDaPasta = path.startsWith(pasta) && !path.slice(pasta.length).includes("/");
+  const limpezaPendente = !compartilhado && (!dentroDaPasta || !(await removeComprovantes([path])));
+  return { comprovantes, limpezaPendente };
 }
 
 let IS_SAVING_COMPROVANTES = false;
@@ -337,7 +370,9 @@ function openComprovantesEditor(item, tipo) {
   const previousFocus = document.activeElement;
   const renderFiles = () => {
     list.replaceChildren();
-    getComprovantesItem(item).forEach(arquivo => {
+    const arquivos = getComprovantesItem(item);
+    if (!arquivos.length) list.appendChild(createTextElement("li", "Nenhum comprovante anexado."));
+    arquivos.forEach((arquivo, index) => {
       const li = document.createElement("li");
       const button = createTextElement("button", arquivo.nome || "Comprovante PDF", "btn-secondary");
       button.type = "button";
@@ -346,11 +381,19 @@ function openComprovantesEditor(item, tipo) {
       download.type = "button";
       download.setAttribute("aria-label", `Baixar ${arquivo.nome || "comprovante PDF"}`);
       download.onclick = () => abrirComprovantePath(arquivo.path, true);
-      li.append(button, document.createTextNode(" "), download);
+      const excluir = createTextElement("button", "Excluir", "btn-danger");
+      excluir.type = "button";
+      excluir.setAttribute("aria-label", `Excluir anexo ${index + 1}: ${arquivo.nome || "comprovante PDF"}`);
+      excluir.onclick = () => {
+        if (IS_SAVING_COMPROVANTES) return;
+        if (!confirm(`Excluir o comprovante “${arquivo.nome || "PDF"}”? A baixa e os valores serão mantidos.`)) return;
+        return alterarAnexos(true, arquivo.path);
+      };
+      li.append(button, document.createTextNode(" "), download, document.createTextNode(" "), excluir);
       list.appendChild(li);
     });
   };
-  renderFiles(); input.value = ""; status.textContent = "";
+  input.value = ""; status.textContent = "";
   document.getElementById("comprovantes-lancamento").textContent = [
     item.descricao || "Lançamento baixado",
     fmtDateBR(item.data_baixa || item.data),
@@ -374,31 +417,42 @@ function openComprovantesEditor(item, tipo) {
   };
   document.addEventListener("keydown", onKey);
   cancel.onclick = close;
-  save.onclick = async () => {
+  const alterarAnexos = async (excluir, path) => {
     if (IS_SAVING_COMPROVANTES) return;
     IS_SAVING_COMPROVANTES = true;
-    save.disabled = true; cancel.disabled = true; input.disabled = true;
-    status.textContent = "Enviando comprovantes…";
+    const controles = modal.querySelectorAll("button, input");
+    controles.forEach(controle => { controle.disabled = true; });
+    status.textContent = excluir ? "Excluindo comprovante…" : "Enviando comprovantes…";
     try {
-      const comprovantes = await appendComprovantesLancamento(tipo, item.id, Array.from(input.files || []), item.baixa_parcial === true);
-      Object.assign(item, { comprovantes });
-      input.value = ""; renderFiles();
-      status.textContent = "Comprovantes salvos. A baixa e os valores não foram alterados.";
+      const parcial = item.baixa_parcial === true;
+      const { comprovantes, limpezaPendente } = excluir
+        ? await excluirComprovanteLancamento(tipo, item.id, path, parcial)
+        : { comprovantes: await appendComprovantesLancamento(tipo, item.id, Array.from(input.files || []), parcial) };
+      Object.assign(item, comprovantesPatch(comprovantes, parcial));
+      if (!excluir) input.value = "";
+      const mensagem = excluir
+        ? (limpezaPendente ? "Comprovante removido da baixa, mas não foi possível apagar o arquivo do armazenamento." : "Comprovante excluído. A baixa e os valores não foram alterados.")
+        : "Comprovantes salvos. A baixa e os valores não foram alterados.";
+      status.textContent = mensagem;
       cancel.textContent = "Concluir";
       try {
         await App.refreshLancamentos();
       } catch (refreshError) {
         console.error("Erro ao atualizar a lista de lançamentos", refreshError);
-        status.textContent = "Comprovantes salvos. Atualize a página para vê-los na lista.";
+        status.textContent = `${mensagem} Atualize a página para atualizar a lista.`;
       }
     } catch (error) {
-      console.error("Erro ao anexar comprovantes", error);
-      status.textContent = error.message || "Não foi possível anexar. Tente novamente.";
+      console.error("Erro ao atualizar comprovantes", error);
+      status.textContent = error.message || "Não foi possível atualizar os comprovantes. Tente novamente.";
     } finally {
       IS_SAVING_COMPROVANTES = false;
-      save.disabled = false; cancel.disabled = false; input.disabled = false;
+      controles.forEach(controle => { controle.disabled = false; });
+      renderFiles();
+      if (excluir) cancel.focus();
     }
   };
+  save.onclick = () => alterarAnexos(false);
+  renderFiles();
   cancel.textContent = "Fechar";
   input.focus();
 }

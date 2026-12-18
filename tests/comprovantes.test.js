@@ -26,7 +26,7 @@ function setup(options = {}) {
             uploads.push({ path: filePath, file, config });
             return { error: uploads.length === options.failUpload ? new Error('Upload falhou') : null };
           },
-          async remove(paths) { removed.push(...paths); return { error: null }; }
+          async remove(paths) { removed.push(...paths); return { error: options.failRemove ? new Error('Arquivo não apagado') : null }; }
         };
       } },
       from(table) {
@@ -46,7 +46,7 @@ function setup(options = {}) {
               ? (value === null ? row[key] == null : JSON.stringify(row[key]) === value)
               : key === 'descricao' && value.startsWith('%')
                 ? row[key]?.toLowerCase().includes(value.slice(1, -1).toLowerCase())
-                : row[key] === value);
+                : value === null ? row[key] == null : row[key] === value);
             if (!matches) return { data: null, error: null };
             if (patch) Object.assign(row, JSON.parse(JSON.stringify(patch)));
             return { data: JSON.parse(JSON.stringify(row)), error: null };
@@ -57,7 +57,8 @@ function setup(options = {}) {
   });
   vm.runInContext(helpers, ctx);
   return { ctx, row, uploads, removed, updates, queries,
-    append: (tipo, files) => ctx.appendComprovantesLancamento(tipo, 'entry', files, options.partial) };
+    append: (tipo, files) => ctx.appendComprovantesLancamento(tipo, 'entry', files, options.partial),
+    excluir: (tipo, path) => ctx.excluirComprovanteLancamento(tipo, 'entry', path, options.partial) };
 }
 
 for (const tipo of ['receita', 'despesa']) {
@@ -130,6 +131,69 @@ test('arquivos com o mesmo nome recebem caminhos únicos', async () => {
 });
 
 const partialRow = { tipo: 'debito', lancamento_id: null, descricao: 'Fornecedor (Baixa parcial, restante R$ 80,00)' };
+
+test('exclui só o PDF escolhido entre dois de mesmo nome em uma baixa parcial', async () => {
+  const primeiro = {path:'owner/baixa-parcial/entry/id1-recibo.pdf',nome:'recibo.pdf'};
+  const segundo = {path:'owner/baixa-parcial/entry/id2-recibo.pdf',nome:'recibo.pdf'};
+  const f = setup({partial:true,row:{...partialRow,comprovantes:[primeiro,segundo]}});
+  const antes = { ...f.row };
+  const result = await f.excluir('despesa',segundo.path);
+  assert.equal(result.limpezaPendente,false);
+  assert.deepEqual(f.row,{...antes,comprovantes:[primeiro]});
+  assert.deepEqual(Object.keys(f.updates[0]),['comprovantes']);
+  assert.deepEqual(f.removed,[segundo.path]);
+});
+
+test('ao excluir o primeiro e depois o último PDF, atualiza também os campos legados', async () => {
+  const primeiro = {path:'owner/despesa/entry/id1.pdf',nome:'primeiro.pdf'};
+  const segundo = {path:'owner/despesa/entry/id2.pdf',nome:'segundo.pdf'};
+  const f = setup({row:{comprovantes:[primeiro,segundo],comprovante_path:primeiro.path}});
+  await f.excluir('despesa',primeiro.path);
+  assert.equal(f.row.comprovante_path,segundo.path);
+  await f.excluir('despesa',segundo.path);
+  assert.deepEqual(f.row.comprovantes,[]);
+  assert.equal(f.row.comprovante_path,null);
+  assert.equal(f.row.comprovante_nome,null);
+  assert.equal(f.row.comprovante_uploaded_at,null);
+  assert.equal(f.row.baixado,true);
+  assert.equal(f.row.valor,100);
+});
+
+test('exclui anexo legado sem deixar o caminho antigo reaparecer', async () => {
+  const path='owner/receita/entry/legado.pdf';
+  const f=setup({row:{comprovante_path:path}});
+  await f.excluir('receita',path);
+  assert.equal(f.ctx.getComprovantesItem(f.row).length,0);
+  assert.deepEqual(f.removed,[path]);
+});
+
+test('não apaga o arquivo se houver conflito, falha ao gravar ou falta de acesso', async () => {
+  const path='owner/despesa/entry/recibo.pdf';
+  for (const option of [{conflict:true},{failSave:true},{access:false},{row:{baixado:false}},{row:{user_id:'other'}}]) {
+    const f=setup({...option,row:{comprovantes:[{path}],...option.row}});
+    await assert.rejects(f.excluir('despesa',path));
+    assert.deepEqual(f.row.comprovantes,[{path}]);
+    assert.deepEqual(f.removed,[]);
+  }
+});
+
+test('se o arquivo estiver em outro lançamento ou continuar vinculado, não o apaga', async () => {
+  for (const paths of [['owner/despesa/outro/recibo.pdf'], ['owner/despesa/entry/recibo.pdf','owner/despesa/entry/recibo.pdf']]) {
+    const f=setup({row:{comprovantes:paths.map(path=>({path}))}});
+    await f.excluir('despesa',paths[0]);
+    assert.equal(f.row.comprovantes.length,paths.length-1);
+    assert.deepEqual(f.removed,[]);
+  }
+});
+
+test('falha de limpeza do arquivo não desfaz a remoção do vínculo nem altera a baixa', async () => {
+  const path='owner/despesa/entry/recibo.pdf';
+  const f=setup({failRemove:true,row:{comprovantes:[{path}]}});
+  const result=await f.excluir('despesa',path);
+  assert.equal(result.limpezaPendente,true);
+  assert.deepEqual(f.row.comprovantes,[]);
+  assert.equal(f.row.baixado,true);
+});
 
 test('anexa depois à movimentação da baixa parcial, sem atualizar o lançamento original', async () => {
   for (const [tipo, movimento] of [['despesa', 'debito'], ['receita', 'credito']]) {
